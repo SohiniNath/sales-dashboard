@@ -26,9 +26,9 @@ export default function App() {
   const [data, setData] = useState(null);
   
   // Slicers State
-  const [selectedYear, setSelectedYear] = useState('All');
-  const [selectedSegment, setSelectedSegment] = useState('All');
-  const [selectedCountry, setSelectedCountry] = useState('All');
+  const [selectedYears, setSelectedYears] = useState(['All']);
+  const [selectedSegments, setSelectedSegments] = useState(['All']);
+  const [selectedCountries, setSelectedCountries] = useState(['All']);
   const [error, setError] = useState('');
 
   // Slicer options derived from data
@@ -45,12 +45,12 @@ export default function App() {
   const filteredData = useMemo(() => {
     if (!data) return [];
     return data.filter(row => {
-      const matchYear = selectedYear === 'All' || row.Year.toString() === selectedYear.toString();
-      const matchSegment = selectedSegment === 'All' || row.Segment === selectedSegment;
-      const matchCountry = selectedCountry === 'All' || row.Country === selectedCountry;
+      const matchYear = selectedYears.includes('All') || selectedYears.includes(row.Year.toString());
+      const matchSegment = selectedSegments.includes('All') || selectedSegments.includes(row.Segment);
+      const matchCountry = selectedCountries.includes('All') || selectedCountries.includes(row.Country);
       return matchYear && matchSegment && matchCountry;
     });
-  }, [data, selectedYear, selectedSegment, selectedCountry]);
+  }, [data, selectedYears, selectedSegments, selectedCountries]);
 
   // KPIs calculation
   const kpis = useMemo(() => {
@@ -139,9 +139,9 @@ export default function App() {
         setData(json);
         setError('');
         // Reset filters when new data loaded
-        setSelectedYear('All');
-        setSelectedSegment('All');
-        setSelectedCountry('All');
+        setSelectedYears(['All']);
+        setSelectedSegments(['All']);
+        setSelectedCountries(['All']);
       } catch (err) {
         setError('Failed to parse JSON. Please ensure it matches the required array format.');
         console.error(err);
@@ -229,23 +229,66 @@ export default function App() {
         
         <div className="filter-group">
           <label>Year</label>
-          <select value={selectedYear} onChange={e => setSelectedYear(e.target.value)}>
-            {years.map(y => <option key={y} value={y}>{y}</option>)}
-          </select>
+          <div className="checkbox-list">
+            {years.map(y => (
+              <label key={y} className="checkbox-label">
+                <input 
+                  type="checkbox" 
+                  checked={selectedYears.includes(y.toString())} 
+                  onChange={() => {
+                    const val = y.toString();
+                    if (val === 'All') { setSelectedYears(['All']); return; }
+                    let next = selectedYears.includes(val) ? selectedYears.filter(v => v !== val) : [...selectedYears.filter(v => v !== 'All'), val];
+                    if (next.length === 0) next = ['All'];
+                    setSelectedYears(next);
+                  }} 
+                />
+                {y}
+              </label>
+            ))}
+          </div>
         </div>
 
         <div className="filter-group">
           <label>Segment</label>
-          <select value={selectedSegment} onChange={e => setSelectedSegment(e.target.value)}>
-            {segments.map(s => <option key={s} value={s}>{s}</option>)}
-          </select>
+          <div className="checkbox-list">
+            {segments.map(s => (
+              <label key={s} className="checkbox-label">
+                <input 
+                  type="checkbox" 
+                  checked={selectedSegments.includes(s)} 
+                  onChange={() => {
+                    if (s === 'All') { setSelectedSegments(['All']); return; }
+                    let next = selectedSegments.includes(s) ? selectedSegments.filter(v => v !== s) : [...selectedSegments.filter(v => v !== 'All'), s];
+                    if (next.length === 0) next = ['All'];
+                    setSelectedSegments(next);
+                  }} 
+                />
+                {s}
+              </label>
+            ))}
+          </div>
         </div>
 
         <div className="filter-group">
           <label>Country</label>
-          <select value={selectedCountry} onChange={e => setSelectedCountry(e.target.value)}>
-            {countries.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
+          <div className="checkbox-list">
+            {countries.map(c => (
+              <label key={c} className="checkbox-label">
+                <input 
+                  type="checkbox" 
+                  checked={selectedCountries.includes(c)} 
+                  onChange={() => {
+                    if (c === 'All') { setSelectedCountries(['All']); return; }
+                    let next = selectedCountries.includes(c) ? selectedCountries.filter(v => v !== c) : [...selectedCountries.filter(v => v !== 'All'), c];
+                    if (next.length === 0) next = ['All'];
+                    setSelectedCountries(next);
+                  }} 
+                />
+                {c}
+              </label>
+            ))}
+          </div>
         </div>
       </section>
 
