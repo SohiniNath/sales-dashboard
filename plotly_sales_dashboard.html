@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sales Dashboard</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    body { font-family: Arial; margin: 20px; background:#f5f6fa; }
+    .controls { margin-bottom: 20px; }
+    .chart { width: 100%; height: 400px; margin-bottom: 30px; background:white; padding:10px; border-radius:10px; }
+    select, input { margin-right:10px; padding:5px; }
+  </style>
+</head>
+<body>
+
+<h2>Sales Performance Dashboard</h2>
+
+<div class="controls">
+  <input type="file" id="fileInput" accept=".json">
+
+  <select id="countryFilter"><option value="All">All Countries</option></select>
+  <select id="segmentFilter"><option value="All">All Segments</option></select>
+  <select id="yearFilter"><option value="All">All Years</option></select>
+</div>
+
+<div id="kpi"></div>
+<div id="salesTrend" class="chart"></div>
+<div id="productSales" class="chart"></div>
+<div id="segmentSales" class="chart"></div>
+
+<script>
+let rawData = [];
+
+// Helper to clean currency
+function cleanCurrency(value) {
+  if (!value) return 0;
+  return parseFloat(value.replace(/[$,]/g, '')) || 0;
+}
+
+// File upload
+ document.getElementById('fileInput').addEventListener('change', function(event) {
+  const file = event.target.files[0];
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+    rawData = JSON.parse(e.target.result);
+
+    rawData.forEach(d => {
+      d.Sales = cleanCurrency(d.Sales);
+      d.Profit = cleanCurrency(d.Profit);
+      d.Date = new Date(d.Date);
+      d.Year = d.Date.getFullYear();
+    });
+
+    populateFilters();
+    updateDashboard();
+  };
+
+  reader.readAsText(file);
+});
+
+function populateFilters() {
+  const countries = [...new Set(rawData.map(d => d.Country))];
+  const segments = [...new Set(rawData.map(d => d.Segment))];
+  const years = [...new Set(rawData.map(d => d.Year))];
+
+  fillSelect('countryFilter', countries);
+  fillSelect('segmentFilter', segments);
+  fillSelect('yearFilter', years);
+}
+
+function fillSelect(id, values) {
+  const select = document.getElementById(id);
+  select.innerHTML = '<option value="All">All</option>';
+  values.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v;
+    opt.text = v;
+    select.appendChild(opt);
+  });
+}
+
+['countryFilter','segmentFilter','yearFilter'].forEach(id => {
+  document.getElementById(id).addEventListener('change', updateDashboard);
+});
+
+function getFilteredData() {
+  return rawData.filter(d => {
+    return (document.getElementById('countryFilter').value === 'All' || d.Country === document.getElementById('countryFilter').value)
+      && (document.getElementById('segmentFilter').value === 'All' || d.Segment === document.getElementById('segmentFilter').value)
+      && (document.getElementById('yearFilter').value === 'All' || d.Year == document.getElementById('yearFilter').value);
+  });
+}
+
+function updateDashboard() {
+  const data = getFilteredData();
+
+  renderKPIs(data);
+  renderSalesTrend(data);
+  renderProductSales(data);
+  renderSegmentSales(data);
+}
+
+function renderKPIs(data) {
+  const totalSales = data.reduce((a,b)=>a+b.Sales,0);
+  const totalProfit = data.reduce((a,b)=>a+b.Profit,0);
+  const margin = totalSales ? ((totalProfit/totalSales)*100).toFixed(1) : 0;
+
+  document.getElementById('kpi').innerHTML = `
+    <div style="display:flex; gap:20px; margin-bottom:20px;">
+      <div>Total Sales: <b>${totalSales.toLocaleString()}</b></div>
+      <div>Total Profit: <b>${totalProfit.toLocaleString()}</b></div>
+      <div>Margin: <b>${margin}%</b></div>
+    </div>`;
+}
+
+function renderSalesTrend(data) {
+  const grouped = {};
+
+  data.forEach(d => {
+    const key = d.Date.toISOString().slice(0,7);
+    grouped[key] = (grouped[key] || 0) + d.Sales;
+  });
+
+  const x = Object.keys(grouped);
+  const y = Object.values(grouped);
+
+  Plotly.newPlot('salesTrend', [{ x, y, type: 'scatter' }], { title: 'Sales Trend' });
+}
+
+function renderProductSales(data) {
+  const grouped = {};
+
+  data.forEach(d => {
+    grouped[d.Product] = (grouped[d.Product] || 0) + d.Sales;
+  });
+
+  Plotly.newPlot('productSales', [{ x: Object.keys(grouped), y: Object.values(grouped), type: 'bar' }], { title: 'Sales by Product' });
+}
+
+function renderSegmentSales(data) {
+  const grouped = {};
+
+  data.forEach(d => {
+    grouped[d.Segment] = (grouped[d.Segment] || 0) + d.Sales;
+  });
+
+  Plotly.newPlot('segmentSales', [{ labels: Object.keys(grouped), values: Object.values(grouped), type: 'pie' }], { title: 'Sales by Segment' });
+}
+
+</script>
+
+</body>
+</html>
